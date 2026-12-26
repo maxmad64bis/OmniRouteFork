@@ -1,1 +1,1 @@
-- Adds BharatCode provider logo (public/providers/bharatcode.svg) and registers it in the provider-asset provenance manifest (status: unresolved, non-blocking per schema v1).
+- **feat(providers):** BharatCode now shows its own logo in the provider cards and in the model catalog ([#24225](https://github.com/cheaper-inference/OmniRoute/pull/24225) — thanks @thenabbu).
