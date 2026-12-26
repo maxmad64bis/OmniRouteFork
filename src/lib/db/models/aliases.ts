@@ -168,13 +168,8 @@ export function collectBuiltInProviderSegments(): Set<string> {
   return segments;
 }
 
-export async function deleteModelAliasesForProvider(
-  providerId: string,
-  extraPrefixes: string[] = []
-): Promise<string[]> {
-  // #24129: an alias can be stored under the node's id OR its operator-defined
-  // prefix (e.g. `oc/...`), so the cascade must sweep both forms — but leave a
-  // prefix alone if another live node or a built-in provider still uses it.
+/** The prefixes of a deleted node that no other node and no built-in provider still uses. */
+function prefixesWithoutOwner(providerId: string, extraPrefixes: string[]): string[] {
   const protectedSegments = collectBuiltInProviderSegments();
   try {
     const db = getDbInstance();
@@ -189,15 +184,22 @@ export async function deleteModelAliasesForProvider(
     }
   } catch {
     // Best-effort: if provider_nodes cannot be read, do not sweep shared extra prefixes.
-    for (const extra of extraPrefixes) {
-      const trimmed = extra.trim();
-      if (trimmed) protectedSegments.add(trimmed.toLowerCase());
-    }
+    return [];
   }
-  const safeExtraPrefixes = extraPrefixes
+  return extraPrefixes
     .map((p) => p.trim())
     .filter((p) => p && !protectedSegments.has(p.toLowerCase()));
-  const prefixes = [`${providerId}/`, ...safeExtraPrefixes.map((p) => `${p}/`)];
+}
+
+export async function deleteModelAliasesForProvider(
+  providerId: string,
+  extraPrefixes: string[] = []
+): Promise<string[]> {
+  // #24129: an alias can be stored under the node's id OR its operator-defined
+  // prefix (e.g. `oc/...`), so the cascade must sweep both forms — but leave a
+  // prefix alone if another live node or a built-in provider still uses it.
+  const ownPrefixes = [providerId, ...prefixesWithoutOwner(providerId, extraPrefixes)];
+  const prefixes = ownPrefixes.map((p) => `${p}/`);
   const aliases = await getModelAliases();
   const removed: string[] = [];
   for (const [alias, value] of Object.entries(aliases)) {
